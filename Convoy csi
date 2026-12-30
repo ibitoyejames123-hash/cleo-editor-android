@@ -1,0 +1,87 @@
+{$CLEO .csi}
+0000: NOP
+
+:CONVOY_CHECK
+wait 0
+if
+    0256:   player $PLAYER_CHAR defined
+jf @CONVOY_END
+if
+    80DF:   not actor $PLAYER_ACTOR driving
+jf @CONVOY_SPAWN
+0ACD: show_text_highpriority "Get inside a vehicle first!" time 2000
+jump @CONVOY_END
+
+:CONVOY_SPAWN
+0ACD: show_text_highpriority "Spawning Security Convoy..." time 2000
+
+// Load models
+0247: load_model #HUNTLEY
+0247: load_model #FBI
+0247: load_model #M4
+038B: load_requested_models
+
+:CONVOY_WAIT_MODELS
+wait 0
+if and
+    0248:   model #HUNTLEY available
+    0248:   model #FBI available
+    0248:   model #M4 available
+jf @CONVOY_WAIT_MODELS
+
+// Get CJ vehicle position and spawn 2 escort SUVs behind him
+03C0: 0@ = actor $PLAYER_ACTOR car
+0174: 5@ = car 0@ Z_angle
+
+// Escort 1 (8 meters behind)
+0407: store_coords_to 1@ 2@ 3@ from_car 0@ with_offset 0.0 -8.0 0.5
+00A5: 4@ = create_car #HUNTLEY at 1@ 2@ 3@
+0175: set_car 4@ Z_angle_to 5@
+0229: set_car 4@ primary_color_to 0 secondary_color_to 0
+
+// Escort 2 (16 meters behind)
+0407: store_coords_to 1@ 2@ 3@ from_car 0@ with_offset 0.0 -16.0 0.5
+00A5: 8@ = create_car #HUNTLEY at 1@ 2@ 3@
+0175: set_car 8@ Z_angle_to 5@
+0229: set_car 8@ primary_color_to 0 secondary_color_to 0
+
+// Spawn armed FBI guards in both SUVs
+0129: 6@ = create_actor_pedtype 4 model #FBI in_car 4@ driverseat
+01C8: 7@ = create_actor_pedtype 4 model #FBI in_car 4@ passenger_seat 0
+0129: 9@ = create_actor_pedtype 4 model #FBI in_car 8@ driverseat
+01C8: 10@ = create_actor_pedtype 4 model #FBI in_car 8@ passenger_seat 0
+
+// Give M4 rifles and add to CJ's group
+01B2: give_actor 6@ weapon 31 ammo 9999
+01B2: give_actor 7@ weapon 31 ammo 9999
+01B2: give_actor 9@ weapon 31 ammo 9999
+01B2: give_actor 10@ weapon 31 ammo 9999
+0631: put_actor 6@ in_group $PLAYER_GROUP
+0631: put_actor 7@ in_group $PLAYER_GROUP
+0631: put_actor 9@ in_group $PLAYER_GROUP
+0631: put_actor 10@ in_group $PLAYER_GROUP
+
+// Set convoy follow behavior
+00AE: set_car 4@ traffic_behaviour_to 2
+00AD: set_car 4@ max_speed_to 45.0
+07F8: car 4@ follow_car 0@ radius 10.0
+
+00AE: set_car 8@ traffic_behaviour_to 2
+00AD: set_car 8@ max_speed_to 45.0
+07F8: car 8@ follow_car 4@ radius 10.0
+
+// Release models from mobile RAM to prevent v2.10 crashes
+0249: release_model #HUNTLEY
+0249: release_model #FBI
+0249: release_model #M4
+
+// Mark entities as no longer needed so Android cleans them up smoothly
+01C3: remove_references_to_actor 6@
+01C3: remove_references_to_actor 7@
+01C3: remove_references_to_actor 9@
+01C3: remove_references_to_actor 10@
+01C4: remove_references_to_car 4@
+01C4: remove_references_to_car 8@
+
+:CONVOY_END
+0A93: end_custom_thread
